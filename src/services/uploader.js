@@ -22,15 +22,15 @@ export function dateLabel(d=new Date()){
 /** STT + IDCODE + IDPROJECT + IDPROCESS + IDWORK + TEAM + ext */
 export function buildFileName(index, ext, meta){
   const stt = String(index).padStart(2,'0');
-  const idCode   = slug(meta.idCode || 'NA');
-  const idProject= slug(meta.projectId || 'NA');
-  const idProcess= slug(meta.processId || meta.processName || 'NA');
-  const idWork   = slug(meta.workId || meta.workName || 'NA');
-  const team     = slug(meta.team || 'TEAM');
+  const idCode   = slug(meta?.idCode || 'NA');
+  const idProject= slug(meta?.projectId || 'NA');
+  const idProcess= slug(meta?.processId || meta?.processName || 'NA');
+  const idWork   = slug(meta?.workId || meta?.workName || 'NA');
+  const team     = slug(meta?.team || 'TEAM');
   return `${stt}+${idCode}+${idProject}+${idProcess}+${idWork}+${team}.${ext || 'jpg'}`;
 }
 
-/** UPLOAD 1 file → MinIO, server tự ráp prefix/yyyy/mm/dd/<ts>-name */
+/** UPLOAD 1 file → MinIO */
 export async function uploadOne({ fileUri, filename, prefix }) {
   const form = new FormData();
   form.append('image', { uri: fileUri, name: filename, type: 'application/octet-stream' });
@@ -44,7 +44,7 @@ export async function uploadOne({ fileUri, filename, prefix }) {
   return { key: json.key, proxyUrl: `${UPLOADER_BASE}${json.proxyUrl}` };
 }
 
-/** UPLOAD theo key cố định (ghi đè) – dùng cho AVATAR */
+/** UPLOAD theo objectName cố định */
 export async function uploadWithObjectName({ fileUri, filename, objectName, contentType='application/octet-stream' }) {
   const form = new FormData();
   form.append('image', { uri:fileUri, name:filename, type:contentType });
@@ -57,14 +57,14 @@ export async function uploadWithObjectName({ fileUri, filename, objectName, cont
   return { key: json.key, proxyUrl: `${UPLOADER_BASE}${json.proxyUrl}` };
 }
 
-
-/** Upload hàng loạt hình/video cho task */
+/** Upload nhiều hình/video cho task */
 export async function uploadBatch({ files, prefix, meta }) {
   const out = [];
   let i = 1;
   for (const f of files) {
     const ext = (f.ext || f.name?.split('.').pop() || 'jpg').toLowerCase();
-    const filename = f.customName || buildFileName(i++, ext, meta);
+    // Ưu tiên customName → name → buildFileName
+    const filename = f.customName || f.name || buildFileName(i++, ext, meta || {});
     const { key, proxyUrl } = await uploadOne({ fileUri: f.localUri || f.uri, filename, prefix });
     out.push({ key, proxyUrl, name: filename });
   }

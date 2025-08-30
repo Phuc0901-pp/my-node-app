@@ -9,6 +9,9 @@ import SplashScreen from '../Demo/SplashScreen';
 import MainTabs  from './MainTabs';
 import AdminTabs from './AdminTabs';
 
+// +++ thêm
+import HiddenSettingsScreen from '../Hidden/HiddenSettingsScreen';
+
 const Stack = createNativeStackNavigator();
 
 export default function RootNavigator() {
@@ -18,6 +21,8 @@ export default function RootNavigator() {
       <Stack.Screen name="Login"     component={LoginScreen} />
       <Stack.Screen name="MainTabs"  component={MainTabs} />
       <Stack.Screen name="AdminTabs" component={AdminTabs} />
+      {/* +++ màn ẩn để chỉnh màu */}
+      <Stack.Screen name="HiddenSettings" component={HiddenSettingsScreen} />
     </Stack.Navigator>
   );
 }

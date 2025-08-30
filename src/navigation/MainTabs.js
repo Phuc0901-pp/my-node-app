@@ -15,26 +15,22 @@ const Tab = createBottomTabNavigator();
 export default function MainTabs(){
   const { counts, refreshUserCounts } = useUserTaskContext?.() || { counts:null, refreshUserCounts:()=>{} };
 
-  // Refresh badges khi quay lại
   useFocusEffect(useCallback(() => { refreshUserCounts?.(); }, [refreshUserCounts]));
 
   const { tasksBadge, reportBadge } = useMemo(() => {
     const c = counts || { pending:0, accepted:0, inProgress:0, done:0, report:{ pending:0, approved:0 } };
     const tb = (c.pending || 0) + (c.accepted || 0);
     const rb = (c.report?.pending || 0);
-    return {
-      tasksBadge: tb > 0 ? tb : undefined,
-      reportBadge: rb > 0 ? rb : undefined,
-    };
+    return { tasksBadge: tb > 0 ? tb : undefined, reportBadge: rb > 0 ? rb : undefined };
   }, [counts]);
 
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown:false,
-        tabBarActiveTintColor:'#fffb00',
+        tabBarActiveTintColor:'#fffb00',                      // icon + label vàng
         tabBarInactiveTintColor:'#8c8c8c',
-        tabBarStyle:{ backgroundColor:'#0b0b0b', borderTopColor:'#222', height:65, paddingBottom:6 },
+        tabBarStyle:{ backgroundColor:'#0b0b0b', borderTopColor:'#222', height:65, paddingBottom:6 }, // bottom đen
         tabBarLabelStyle:{ fontWeight:'800', fontSize:12 },
         tabBarIcon: ({ focused, color }) => {
           const map = {

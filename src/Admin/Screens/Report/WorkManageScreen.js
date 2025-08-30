@@ -1,5 +1,9 @@
+// src/Admin/Screen/Task/WorkManageScreen.js
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, RefreshControl, ActivityIndicator, Modal, Image, Linking, ScrollView } from 'react-native';
+import { 
+  View, Text, StyleSheet, FlatList, TouchableOpacity, 
+  Alert, RefreshControl, ActivityIndicator, Modal, Image, Linking, ScrollView 
+} from 'react-native';
 import { listAllTasks, reviewReport, reopenTask, getTaskById } from '../../../services/Services';
 import { useAdminTaskContext } from '../../../Context/AdminTaskContext';
 
@@ -64,6 +68,14 @@ export default function WorkManageScreen() {
           ...(rep?.work?.during || []),
           ...(rep?.work?.after  || []),
         ];
+
+        // chuẩn hóa: nếu chỉ là string thì convert thành object
+        files = files.map((f, idx) => {
+          if (typeof f === 'string') {
+            return { proxyUrl: f, name: `media_${idx+1}.jpg` };
+          }
+          return f;
+        });
       } catch {}
       setCurrentFiles(files);
       setViewModal(true);
@@ -75,7 +87,7 @@ export default function WorkManageScreen() {
   const Item = ({ item, kind }) => (
     <View style={s.row}>
       <View style={{ flex:1 }}>
-        <Text style={s.title}>{item.projectId} • {item.task}</Text>
+        <Text style={s.title}>{item.projectId} • {item.task} • {item.work}</Text>
         <Text style={s.sub}>
           {item.staff || '—'} • {item.start || '—'} → {item.end || '—'} • {item.reportStatus || '—'}
         </Text>
@@ -126,6 +138,7 @@ export default function WorkManageScreen() {
         contentContainerStyle={s.card}
       />
 
+      {/* Modal xem file */}
       <Modal visible={viewModal} transparent animationType="slide" onRequestClose={()=>setViewModal(false)}>
         <View style={s.modalWrap}>
           <View style={s.modalCard}>
@@ -133,9 +146,15 @@ export default function WorkManageScreen() {
             <ScrollView style={{maxHeight:500}}>
               {currentFiles.map((f, idx)=>(
                 <TouchableOpacity key={idx} style={s.fileRow} onPress={()=> Linking.openURL(f.proxyUrl)}>
-                  <Image source={{ uri: f.proxyUrl }} style={s.thumb} />
+                  {f.proxyUrl?.endsWith('.mp4') ? (
+                    <View style={[s.thumb,{alignItems:'center',justifyContent:'center'}]}>
+                      <Text style={{color:'#fff'}}>🎥 Video</Text>
+                    </View>
+                  ) : (
+                    <Image source={{ uri: f.proxyUrl }} style={s.thumb} />
+                  )}
                   <View style={{flex:1}}>
-                    <Text style={s.fileName}>{f.name || f.key || 'media'}</Text>
+                    <Text style={s.fileName}>{f.name || f.key || `media_${idx+1}`}</Text>
                     <Text style={s.fileUrl} numberOfLines={1}>{f.proxyUrl}</Text>
                   </View>
                 </TouchableOpacity>

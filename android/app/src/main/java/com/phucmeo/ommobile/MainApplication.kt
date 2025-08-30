@@ -1,4 +1,4 @@
-package com.anonymous.ommobile
+package com.phucmeo.ommobile
 
 import android.app.Application
 import android.content.res.Configuration

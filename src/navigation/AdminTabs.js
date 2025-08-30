@@ -10,20 +10,17 @@ import AdminResourcesScreen  from '../Admin/Screens/Resources/AdminResourcesScre
 import AdminTasksScreen      from '../Admin/Screens/Tasks/AdminTasksScreen';
 import WorkManageScreen      from '../Admin/Screens/Report/WorkManageScreen';
 import AccountScreen         from '../User/Screen/Account/AccountScreen';
-// (Có thể tái dùng TaskDetailScreen nếu admin cần xem chi tiết task)
-import TaskDetailScreen      from '../User/Screen/Task/TaskDetailScreen';
-
+import ProjectDetailScreen   from '../User/Screen/Task/ProjectDetailScreen';
 import { useAdminTaskContext } from '../Context/AdminTaskContext';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
-// Stack riêng cho màn Tasks (admin)
 function AdminTasksStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown:false }}>
       <Stack.Screen name="AdminTasksMain" component={AdminTasksScreen} />
-      <Stack.Screen name="TaskDetail"     component={TaskDetailScreen} />
+      <Stack.Screen name="ProjectDetail"     component={ProjectDetailScreen} />
     </Stack.Navigator>
   );
 }
@@ -35,9 +32,9 @@ export default function AdminTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: '#fffb00',
-        tabBarInactiveTintColor: '#8c8c8c',
-        tabBarStyle: { backgroundColor: '#0b0b0b', borderTopColor: '#222', height: 60 },
+        tabBarActiveTintColor: '#fffb00',         // icon + label vàng khi active
+        tabBarInactiveTintColor: '#8c8c8c',       // xám khi inactive
+        tabBarStyle: { backgroundColor: '#0b0b0b', borderTopColor: '#222', height: 60 }, // bottom đen
         tabBarLabelStyle: { fontWeight: '800', fontSize: 12 },
         tabBarIcon: ({ focused, color }) => {
           let icon = 'home-outline';

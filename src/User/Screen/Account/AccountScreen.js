@@ -1,5 +1,5 @@
 // src/Admin/Screens/User/AccountScreen.js
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, Alert, Linking, ActivityIndicator } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
@@ -9,7 +9,12 @@ import { getStaffRowByAccount, fetchAnnouncements } from '../../../services/Serv
 import { uploadWithObjectName, slug } from '../../../services/uploader';
 import { UPLOADER_BASE } from '../../../config';
 
+// ✨ dùng theme toàn app
+import { useTheme } from '../../../theme/ThemeProvider';
+
 export default function AccountScreen({ navigation }) {
+  const { theme } = useTheme();
+
   const [profile, setProfile]  = useState(null);
   const [avatarUrl, setAvatar] = useState(null);
   const [loading, setLoading]  = useState(false);
@@ -21,6 +26,28 @@ export default function AccountScreen({ navigation }) {
   const [hist, setHist]        = useState([]);
   const [loadingHist, setLoadingHist] = useState(false);
 
+  // 🔒 Secret taps mở trang ẩn
+  const [taps, setTaps] = useState(0);
+  const timerRef = useRef(null);
+  const SECRET_COUNT = 5;
+  const WINDOW_MS = 4000;
+
+  const onSecretPress = () => {
+    setTaps((prev) => {
+      const next = prev + 1;
+      if (next === 1) {
+        clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => setTaps(0), WINDOW_MS);
+      }
+      if (next >= SECRET_COUNT) {
+        clearTimeout(timerRef.current);
+        setTaps(0);
+        navigation.navigate('HiddenSettings');
+      }
+      return next;
+    });
+  };
+
   const buildAvatarKey = (idCode) => `Avatar/${slug(idCode || 'unknown')}_Avatar.jpg`;
 
   async function existsOnMinio(key) {
@@ -31,13 +58,10 @@ export default function AccountScreen({ navigation }) {
     } catch { return false; }
   }
 
-  /** List history objects from MinIO by prefix */
   /** List history objects from MinIO by prefix (robust) */
   async function fetchAssignmentHistory(userAccount) {
     try {
       setLoadingHist(true);
-
-      // thử cả tài khoản thật và 'unknown' (phòng trường hợp lần trước upload không có account)
       const users = [slug(userAccount || ''), 'unknown'].filter(Boolean);
       let all = [];
 
@@ -59,10 +83,8 @@ export default function AccountScreen({ navigation }) {
           const last = it?.lastModified || it?.LastModified || it?.modified || it?.mtime || null;
           const size = it?.size || it?.Size || 0;
 
-          // Lấy folder ngay trước tên file làm "range"
           const parts = String(key).split('/');
           const rangeFolder = parts.length > 1 ? parts[parts.length - 2] : '';
-          // Hiển thị dễ đọc: 01-09-2025-to-30-11-2025 -> 01-09-2025 → 30-11-2025
           const rangeLabel = rangeFolder.replace(/-to-/i, ' \u2192 ');
 
           return { key, range: rangeLabel || rangeFolder, size, last };
@@ -84,7 +106,6 @@ export default function AccountScreen({ navigation }) {
       setLoadingHist(false);
     }
   }
-
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -181,52 +202,52 @@ export default function AccountScreen({ navigation }) {
   }
 
   return (
-    <ScrollView style={s.root} contentContainerStyle={{ padding: 16 }}>
+    <ScrollView style={[s.root, { backgroundColor: theme.bg }]} contentContainerStyle={{ padding: 16 }}>
       {/* Header */}
-      <View style={s.headerCard}>
+      <View style={[s.headerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <View style={s.avatarWrap}>
           {avatarUrl ? <Image source={{ uri: avatarUrl }} style={s.avatar} /> : <View style={[s.avatar, s.avatarPlaceholder]} />}
-          <TouchableOpacity style={s.camBtn} onPress={changeAvatar}>
+          <TouchableOpacity style={[s.camBtn, { backgroundColor: theme.primary }]} onPress={changeAvatar}>
             <Ionicons name="camera" size={18} color="#000" />
           </TouchableOpacity>
         </View>
-        <Text style={s.name}>{fullName || '—'}</Text>
-        <Text style={s.account}>@{account || 'account'}</Text>
-        <TouchableOpacity style={s.editBtn} onPress={changeAvatar}>
+        <Text style={[s.name, { color: theme.text }]}>{fullName || '—'}</Text>
+        <Text style={[s.account, { color: '#a8a8a8' }]}>@{account || 'account'}</Text>
+        <TouchableOpacity style={[s.editBtn, { backgroundColor: theme.primary }]} onPress={changeAvatar}>
           <Text style={s.editTxt}>Đổi ảnh đại diện</Text>
         </TouchableOpacity>
       </View>
 
       {/* Thông tin chi tiết */}
-      <Text style={s.sectionTitle}>Thông tin chi tiết</Text>
-      <View style={s.card}>
+      <Text style={[s.sectionTitle, { color: theme.text }]}>Thông tin chi tiết</Text>
+      <View style={[s.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         {detailRows.map((r, idx) => (
           <View key={idx} style={[s.row, idx !== detailRows.length - 1 && s.rowDivider]}>
-            <Text style={s.rowLabel}>{r.label}</Text>
-            <Text style={s.rowValue}>{String(r.value || '—')}</Text>
+            <Text style={[s.rowLabel, { color: '#9a9a9a' }]}>{r.label}</Text>
+            <Text style={[s.rowValue, { color: theme.text }]}>{String(r.value || '—')}</Text>
           </View>
         ))}
       </View>
 
       {/* Lịch sử / Bảng phân công */}
       <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', marginTop:18, marginBottom:8 }}>
-        <Text style={s.sectionTitle}>Lịch sử / Bảng phân công</Text>
-        <TouchableOpacity onPress={()=>fetchAssignmentHistory(account)} style={s.refreshBtn}>
+        <Text style={[s.sectionTitle, { color: theme.text }]}>Lịch sử / Bảng phân công</Text>
+        <TouchableOpacity onPress={()=>fetchAssignmentHistory(account)} style={[s.refreshBtn, { backgroundColor: theme.primary }]}>
           {loadingHist
             ? <ActivityIndicator size="small" color="#000" />
             : <Text style={s.refreshTxt}>Làm mới</Text>}
         </TouchableOpacity>
       </View>
-      <View style={s.card}>
+      <View style={[s.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         {loadingHist ? (
-          <Text style={s.muted}>Đang tải…</Text>
+          <Text style={[s.muted, { color: '#8c8c8c' }]}>Đang tải…</Text>
         ) : hist.length ? hist.map((h, i) => (
           <TouchableOpacity key={`${h.key}-${i}`} onPress={()=>openHistoryFile(h.key)} style={s.histItem}>
             <View style={s.itemLeft}>
-              <Ionicons name="document-text-outline" size={20} color="#e5e5e5" />
+              <Ionicons name="document-text-outline" size={20} color={theme.text} />
               <View>
-                <Text style={s.histTitle}>{h.range || '(không rõ ngày)'}</Text>
-                <Text style={s.histMeta}>
+                <Text style={[s.histTitle, { color: theme.text }]}>{h.range || '(không rõ ngày)'}</Text>
+                <Text style={[s.histMeta, { color: '#cfcfcf' }]}>
                   {new Date(h.last || 0).toLocaleString()} • {fmtBytes(h.size)}
                 </Text>
               </View>
@@ -234,40 +255,42 @@ export default function AccountScreen({ navigation }) {
             <Ionicons name="open-outline" size={18} color="#9a9a9a" />
           </TouchableOpacity>
         )) : (
-          <Text style={s.muted}>— Chưa có bảng phân công đã gửi —</Text>
+          <Text style={[s.muted, { color: '#8c8c8c' }]}>— Chưa có bảng phân công đã gửi —</Text>
         )}
       </View>
 
       {/* Thông báo */}
-      <Text style={s.sectionTitle}>Thông báo</Text>
-      <View style={s.card}>
+      <Text style={[s.sectionTitle, { color: theme.text }]}>Thông báo</Text>
+      <View style={[s.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         {ann?.length ? ann.map(a => (
           <View key={String(a.ID || a.id)} style={s.annItem}>
-            <Text style={s.annTitle}>{a.TITLE || a.title}</Text>
-            <Text style={s.annBody}>{a.BODY || a.body}</Text>
+            <Text style={[s.annTitle, { color: theme.text }]}>{a.TITLE || a.title}</Text>
+            <Text style={[s.annBody, { color: '#cfcfcf' }]}>{a.BODY || a.body}</Text>
           </View>
-        )) : <Text style={s.muted}>— Không có thông báo —</Text>}
+        )) : <Text style={[s.muted, { color: '#8c8c8c' }]}>— Không có thông báo —</Text>}
       </View>
 
       {/* Tùy chọn */}
-      <Text style={s.sectionTitle}>Tùy chọn</Text>
-      <View style={s.card}>
-        <ListItem icon="settings-outline" label="Cài đặt" onPress={() => Alert.alert('Cài đặt', 'Sẽ cập nhật sau.')} />
+      <Text style={[s.sectionTitle, { color: theme.text }]}>Tùy chọn</Text>
+      <View style={[s.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {/* 👉 đổi sang secret-tap để mở trang ẩn */}
+        <ListItem icon="settings-outline" label="Cài đặt" onPress={onSecretPress} />
         <ListItem icon="help-circle-outline" label="Hỗ trợ" onPress={goSupport} />
         <ListItem icon="log-out-outline" label="Đăng xuất" danger onPress={signOut} />
       </View>
 
-      <Text style={s.muted}>{loading ? 'Đang tải…' : ''}</Text>
+      <Text style={[s.muted, { color: '#8c8c8c' }]}>{loading ? 'Đang tải…' : ''}</Text>
     </ScrollView>
   );
 }
 
 function ListItem({ icon, label, onPress, danger }) {
+  const { theme } = useTheme();
   return (
     <TouchableOpacity onPress={onPress} style={s.item}>
       <View style={s.itemLeft}>
-        <Ionicons name={icon} size={20} color={danger ? '#ff6b6b' : '#e5e5e5'} />
-        <Text style={[s.itemTxt, danger && { color: '#ff6b6b' }]}>{label}</Text>
+        <Ionicons name={icon} size={20} color={danger ? '#ff6b6b' : theme.text} />
+        <Text style={[s.itemTxt, { color: danger ? '#ff6b6b' : theme.text }]}>{label}</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color="#9a9a9a" />
     </TouchableOpacity>
@@ -275,42 +298,42 @@ function ListItem({ icon, label, onPress, danger }) {
 }
 
 const s = StyleSheet.create({
-  root:{ flex:1, backgroundColor:'#0b0b0b' },
+  root:{ flex:1 },
 
-  headerCard:{ backgroundColor:'#151515', borderWidth:1, borderColor:'#262626', borderRadius:16, padding:16, alignItems:'center' },
+  headerCard:{ borderWidth:1, borderRadius:16, padding:16, alignItems:'center' },
   avatarWrap:{ width:96, height:96, borderRadius:48, overflow:'hidden', marginBottom:10 },
   avatar:{ width:'100%', height:'100%' },
   avatarPlaceholder:{ backgroundColor:'#2b2b2b' },
-  camBtn:{ position:'absolute', right:-2, bottom:-2, backgroundColor:'#fffb00', padding:8, borderRadius:16, borderWidth:1, borderColor:'#111' },
-  name:{ color:'#fff', fontSize:18, fontWeight:'900' },
-  account:{ color:'#a8a8a8', marginTop:4, marginBottom:8 },
-  editBtn:{ backgroundColor:'#1e2a78', paddingVertical:8, paddingHorizontal:14, borderRadius:10 },
+  camBtn:{ position:'absolute', right:-2, bottom:-2, padding:8, borderRadius:16, borderWidth:1, borderColor:'#111' },
+  name:{ fontSize:18, fontWeight:'900' },
+  account:{ marginTop:4, marginBottom:8 },
+  editBtn:{ paddingVertical:8, paddingHorizontal:14, borderRadius:10 },
   editTxt:{ color:'#fff', fontWeight:'800' },
 
-  sectionTitle:{ color:'#fff', fontSize:14, fontWeight:'900' },
+  sectionTitle:{ fontSize:14, fontWeight:'900' },
 
-  card:{ backgroundColor:'#151515', borderRadius:16, borderWidth:1, borderColor:'#262626', paddingHorizontal:12, paddingVertical:4 },
+  card:{ borderRadius:16, borderWidth:1, paddingHorizontal:12, paddingVertical:4 },
   row:{ paddingVertical:12 },
   rowDivider:{ borderBottomWidth:1, borderBottomColor:'#232323' },
-  rowLabel:{ color:'#9a9a9a', marginBottom:4, fontSize:12 },
-  rowValue:{ color:'#e5e5e5', fontWeight:'700' },
+  rowLabel:{ marginBottom:4, fontSize:12 },
+  rowValue:{ fontWeight:'700' },
 
   // items chung
   item:{ paddingVertical:14, flexDirection:'row', alignItems:'center', justifyContent:'space-between', borderBottomWidth:1, borderBottomColor:'#232323' },
   itemLeft:{ flexDirection:'row', alignItems:'center', gap:10 },
-  itemTxt:{ color:'#e5e5e5', fontWeight:'800' },
+  itemTxt:{ fontWeight:'800' },
 
   // lịch sử
-  refreshBtn:{ backgroundColor:'#fffb00', paddingVertical:6, paddingHorizontal:10, borderRadius:8 },
+  refreshBtn:{ paddingVertical:6, paddingHorizontal:10, borderRadius:8 },
   refreshTxt:{ color:'#000', fontWeight:'900' },
   histItem:{ paddingVertical:12, flexDirection:'row', alignItems:'center', justifyContent:'space-between', borderBottomWidth:1, borderBottomColor:'#232323' },
-  histTitle:{ color:'#fff', fontWeight:'800' },
-  histMeta:{ color:'#cfcfcf', marginTop:2, fontSize:12 },
+  histTitle:{ fontWeight:'800' },
+  histMeta:{ marginTop:2, fontSize:12 },
 
   // thông báo
   annItem:{ paddingVertical:12, borderBottomWidth:1, borderBottomColor:'#232323' },
-  annTitle:{ color:'#fff', fontWeight:'800' },
-  annBody:{ color:'#cfcfcf', marginTop:4 },
+  annTitle:{ fontWeight:'800' },
+  annBody:{ marginTop:4 },
 
-  muted:{ color:'#8c8c8c', textAlign:'center', marginTop:16 },
+  muted:{ textAlign:'center', marginTop:16 },
 });

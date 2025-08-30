@@ -4,8 +4,16 @@
     "slug": "om-mobile",
     "version": "1.0.0",
     "extra": {
-      "eas": { "projectId": "3f68d540-c0fb-4872-ae9c-1081eca71aff" }
+      "eas": {
+        "projectId": "3f68d540-c0fb-4872-ae9c-1081eca71aff"
+      }
     },
-    "owner": "phucmeo"
+    "owner": "phucmeo",
+    "ios": {
+      "bundleIdentifier": "com.phucmeo.ommobile",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    }
   }
 }

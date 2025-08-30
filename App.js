@@ -5,14 +5,19 @@ import RootNavigator from './src/navigation/RootNavigator';
 import { UserTaskProvider } from './src/Context/UserTaskContext';
 import { AdminTaskProvider } from './src/Context/AdminTaskContext';
 
+// +++ thêm
+import { ThemeProvider } from './src/theme/ThemeProvider';
+
 export default function App() {
   return (
-    <NavigationContainer>
-      <UserTaskProvider>
-        <AdminTaskProvider>
-          <RootNavigator />
-        </AdminTaskProvider>
-      </UserTaskProvider>
-    </NavigationContainer>
+    <ThemeProvider>
+      <NavigationContainer>
+        <UserTaskProvider>
+          <AdminTaskProvider>
+            <RootNavigator />
+          </AdminTaskProvider>
+        </UserTaskProvider>
+      </NavigationContainer>
+    </ThemeProvider>
   );
 }

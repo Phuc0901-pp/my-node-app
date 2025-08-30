@@ -1,12 +1,31 @@
+// src/services/Services.js
 import { BASE, ADMIN_SECRET } from '../config';
 
+/* ========== Helper request ========== */
 async function request(url, init) {
-  const res = await fetch(url, init);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  try {
+    console.log('Request URL:', url, init?.method || 'GET');
+    const res = await fetch(url, init);
+    const text = await res.text();
+
+    let json;
+    try { 
+      json = JSON.parse(text); 
+    } catch (e) {
+      throw new Error(`Không parse được JSON từ server: ${text.substring(0,200)}`);
+    }
+
+    if (!res.ok || json.ok === false) {
+      throw new Error(json.error || `HTTP ${res.status}`);
+    }
+    return json.data ?? json; // 👈 luôn trả về phần data gọn
+  } catch (err) {
+    console.error('Request error:', err);
+    throw err;
+  }
 }
 
-/* ===== Auth / Profile ===== */
+/* ========== Auth / Profile ========== */
 export async function authLogin(account, password) {
   const url = `${BASE}?ACCOUNT=${encodeURIComponent(account)}&PASSWORD=${encodeURIComponent(password)}`;
   const rows = await request(url);
@@ -18,199 +37,124 @@ export async function getStaffRowByAccount(account) {
   return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 }
 
-/* ===== Announcements ===== */
+/* ========== Announcements ========== */
 export async function fetchAnnouncements(limit = 50, forAccount = '') {
-  const url = `${BASE}?action=listAnnouncements&limit=${limit}&forAccount=${encodeURIComponent(forAccount)}`;
-  const json = await request(url);
-  if (!json.ok) throw new Error(json.error || 'Fetch announcements failed');
-  return json.data || [];
+  return await request(`${BASE}?action=listAnnouncements&limit=${limit}&forAccount=${encodeURIComponent(forAccount)}`);
+}
+export async function createAnnouncement(title, body, by='admin', to='users') {
+  const form = new URLSearchParams();
+  form.append('action','createAnnouncement');
+  form.append('title',title);
+  form.append('body',body);
+  form.append('by',by);
+  form.append('to',to);
+  form.append('secret',ADMIN_SECRET);
+  return await request(BASE,{
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:form.toString()
+  });
 }
 
-/* ===== Staff list ===== */
-export async function listStaff() {
-  const json = await request(`${BASE}?action=listStaff`);
-  if (!json.ok) throw new Error(json.error || 'listStaff failed');
-  return json.data || [];
-}
-
-/* ===== Work meta ===== */
+/* ========== Work meta ========== */
 export async function listProjects() {
-  const json = await request(`${BASE}?action=listProjects`);
-  if (!json.ok) throw new Error(json.error || 'listProjects failed');
-  return json.data || [];
+  return await request(`${BASE}?action=listProjects`);
 }
 export async function listProcesses() {
-  const json = await request(`${BASE}?action=listProcesses`);
-  if (!json.ok) throw new Error(json.error || 'listProcesses failed');
-  return json.data || [];
+  return await request(`${BASE}?action=listProcesses`);
 }
 export async function listWorkItems() {
-  const json = await request(`${BASE}?action=listWorkItems`);
-  if (!json.ok) throw new Error(json.error || 'listWorkItems failed');
-  return json.data || [];
+  return await request(`${BASE}?action=listWorkItems`);
 }
 export async function listProjectMembers(projectId) {
-  const json = await request(`${BASE}?action=listProjectMembers&projectId=${encodeURIComponent(projectId||'')}`);
-  if (!json.ok) throw new Error(json.error || 'listProjectMembers failed');
-  return json.data || [];
+  return await request(`${BASE}?action=listProjectMembers&projectId=${encodeURIComponent(projectId||'')}`);
 }
 
-/* ===== Create assignments ===== */
+/* ========== Assignments (Admin) ========== */
 export async function createAssignments(payload) {
   const form = new URLSearchParams();
   form.append('action', 'createAssignments');
   form.append('secret', ADMIN_SECRET);
   form.append('payload', JSON.stringify(payload || {}));
-  const json = await request(BASE, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: form.toString(),
+  return await request(BASE,{
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:form.toString()
   });
-  if (!json.ok) throw new Error(json.error || 'createAssignments failed');
-  return json.inserted || 0;
 }
 
-/* ===== User tasks ===== */
-export async function listTasksForAccount(account, bucket = 'pending') {
-  const acc = (account || '').trim();
-  if (!acc) throw new Error('Account is empty when calling listUserTasks');
-  const url = `${BASE}?action=listUserTasks&account=${encodeURIComponent(acc)}&bucket=${encodeURIComponent(bucket)}`;
-  const json = await request(url);
-  if (!json.ok) throw new Error(json.error || 'listUserTasks failed');
-  return json.data || [];
+/* ========== User tasks ========== */
+export async function listTasksForAccount(account, bucket='pending') {
+  return await request(`${BASE}?action=listUserTasks&account=${encodeURIComponent(account)}&bucket=${encodeURIComponent(bucket)}`);
 }
-export async function acceptTask(id) {
-  const form = new URLSearchParams();
-  form.append('action', 'acceptTask');
-  form.append('id', id);
-  const json = await request(BASE, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: form.toString(),
+export async function acceptTask(idPort) {
+  const form = new URLSearchParams({ action:'acceptTask', id:idPort });
+  return await request(BASE,{
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:form.toString()
   });
-  if (!json.ok) throw new Error(json.error || 'acceptTask failed');
-  return json.data;
 }
-export async function checkinTask(id, payload) {
-  const form = new URLSearchParams();
-  form.append('action', 'checkinTask');
-  form.append('id', id);
-  form.append('payload', JSON.stringify(payload || {}));
-  const json = await request(BASE, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: form.toString(),
+export async function checkinTask(idPort, payload) {
+  const form = new URLSearchParams({ action:'checkinTask', id:idPort, payload:JSON.stringify(payload||{}) });
+  return await request(BASE,{
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:form.toString()
   });
-  if (!json.ok) throw new Error(json.error || 'checkinTask failed');
-  return json.data;
+}
+export async function submitReport(idPort, payload) {
+  const form = new URLSearchParams({ action:'submitReport', id:idPort, payload:JSON.stringify(payload||{}) });
+  return await request(BASE,{
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:form.toString()
+  });
+}
+export async function checkoutTask(idPort, payload) {
+  const form = new URLSearchParams({ action:'checkoutTask', id:idPort, payload:JSON.stringify(payload||{}) });
+  return await request(BASE,{
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:form.toString()
+  });
 }
 
-/* ===== Report + Checkout ===== */
-export async function submitReport(id, payload) {
-  const form = new URLSearchParams();
-  form.append('action', 'submitReport');
-  form.append('id', id);
-  form.append('payload', JSON.stringify(payload || {}));
-  const json = await request(BASE, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: form.toString(),
-  });
-  if (!json.ok) throw new Error(json.error || 'submitReport failed');
-  return json.data;
-}
-export async function checkoutTask(id, payload) {
-  const form = new URLSearchParams();
-  form.append('action', 'checkoutTask');
-  form.append('id', id);
-  form.append('payload', JSON.stringify(payload || {}));
-  const json = await request(BASE, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: form.toString(),
-  });
-  if (!json.ok) {
-    if (String(json.error||'').includes('REPORT_NOT_APPROVED')) {
-      throw new Error('Report chưa được duyệt. Vui lòng chờ Admin duyệt trước khi checkout.');
-    }
-    throw new Error(json.error || 'checkoutTask failed');
-  }
-  return json.data;
-}
-
-/* ===== Admin ===== */
+/* ========== Admin tasks ========== */
 export async function listAllTasks(params={}) {
-  const qs = new URLSearchParams({ action:'listAllTasks', ...params }).toString();
-  const json = await request(`${BASE}?${qs}`);
-  if (!json.ok) throw new Error(json.error || 'listAllTasks failed');
-  return json.data || [];
+  const qs = new URLSearchParams({ action:'listAllTasks', ...params });
+  return await request(`${BASE}?${qs}`);
 }
 export async function reviewReport(id, decision='APPROVE', note='', by='admin') {
-  const form = new URLSearchParams();
-  form.append('action', 'reviewReport');
-  form.append('id', id);
-  form.append('decision', decision.toUpperCase()); // APPROVE | REJECT
-  form.append('by', by);
-  form.append('note', note);
-  const json = await request(BASE, {
+  const form = new URLSearchParams({ action:'reviewReport', id, decision, note, by });
+  return await request(BASE,{
     method:'POST',
-    headers:{ 'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: form.toString(),
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:form.toString()
   });
-  if (!json.ok) throw new Error(json.error || 'reviewReport failed');
-  return json.data;
 }
 export async function reopenTask(id, reason='') {
-  const form = new URLSearchParams();
-  form.append('action', 'reopenTask');
-  form.append('id', id);
-  form.append('reason', reason);
-  const json = await request(BASE, {
+  const form = new URLSearchParams({ action:'reopenTask', id, reason });
+  return await request(BASE,{
     method:'POST',
-    headers:{ 'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: form.toString(),
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:form.toString()
   });
-  if (!json.ok) throw new Error(json.error || 'reopenTask failed');
-  return json.data;
 }
 
-/* ===== NEW: get 1 task (để Admin đọc REPORT_JSON) + counts ===== */
+/* ========== Task detail ========== */
 export async function getTaskById(id) {
-  const json = await request(`${BASE}?action=getTaskById&id=${encodeURIComponent(id)}`);
-  if (!json.ok) throw new Error(json.error || 'getTaskById failed');
-  return json.data; // { ... row full ... }
-}
-export async function userCounts(account){
-  const json = await request(`${BASE}?action=userCounts&account=${encodeURIComponent(account||'')}`);
-  if (!json.ok) throw new Error(json.error || 'userCounts failed');
-  return json.data;
-}
-export async function adminCounts(){
-  const json = await request(`${BASE}?action=adminCounts`);
-  if (!json.ok) throw new Error(json.error || 'adminCounts failed');
-  return json.data;
-}
-/** === NEW: đếm badge cho USER (pending/inProgress/done/accepted + report) === */
-export async function getUserCounts(account) {
-  const url = `${BASE}?action=userCounts&account=${encodeURIComponent(account || '')}`;
-  const json = await request(url);
-  if (!json.ok) throw new Error(json.error || 'getUserCounts failed');
-  // Phòng trường hợp data null
-  return json.data || { pending:0, inProgress:0, done:0, accepted:0, report:{ pending:0, approved:0 } };
+  return await request(`${BASE}?action=getTaskById&id=${encodeURIComponent(id)}`);
 }
 
-/** === NEW: đếm badge cho ADMIN (report chờ duyệt / đã duyệt) === */
-export async function getAdminCounts() {
-  const url = `${BASE}?action=adminCounts`;
-  const json = await request(url);
-  if (!json.ok) throw new Error(json.error || 'getAdminCounts failed');
-  return json.data || { pendingApproval:0, approved:0 };
+/* ========== Counts ========== */
+export async function userCounts(account) {
+  return await request(`${BASE}?action=userCounts&account=${encodeURIComponent(account)}`);
+}
+export async function adminCounts() {
+  return await request(`${BASE}?action=adminCounts`);
 }
 
-/** === NEW: lấy full 1 task (để Admin đọc REPORT_JSON / CHECKIN_JSON) === */
-export async function getTaskFull(id) {
-  const url = `${BASE}?action=getTask&id=${encodeURIComponent(id || '')}`;
-  const json = await request(url);
-  if (!json.ok) throw new Error(json.error || 'getTaskFull failed');
-  return json.data || null;
-}
+/* ========== Alias giữ compatibility ========== */
+export const getUserCounts = userCounts;
+export const getAdminCounts = adminCounts;
